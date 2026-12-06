@@ -10,7 +10,7 @@ RUN uv sync --frozen --no-dev
 # Copy application code
 COPY src/ ./src/
 COPY data/ ./data/
-COPY .env .
+# COPY .env .
 
 # Create non-root user
 RUN useradd --create-home --shell /bin/bash app && \

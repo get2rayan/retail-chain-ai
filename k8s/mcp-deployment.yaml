@@ -1,0 +1,48 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: mcp
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: retail-chain-mcp
+  namespace: mcp
+  labels:
+    app: retail-chain-mcp
+spec:
+  replicas: 2
+  strategy:
+    type: RollingUpdate
+    rollingUpdate:
+      maxUnavailable: 1
+  selector:
+    matchLabels:
+      app: retail-chain-mcp
+  template:
+    metadata:
+      labels:
+        app: retail-chain-mcp
+    spec:
+      containers:
+        - name: retail-chain-mcp
+          image: retail-chain-mcp:latest
+          imagePullPolicy: IfNotPresent
+          ports:
+            - containerPort: 8000
+              name: http
+          env:
+            - name: MCP_TRANSPORT
+              value: "http"
+            - name: STORE_PRODUCTS_FILE
+              value: "store_products.csv"
+          readinessProbe:
+            tcpSocket:
+              port: 8000
+            initialDelaySeconds: 5
+            periodSeconds: 5
+          livenessProbe:
+            tcpSocket:
+              port: 8000
+            initialDelaySeconds: 15
+            periodSeconds: 10
