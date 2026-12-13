@@ -126,6 +126,80 @@ docker run --rm -p 8000:8000 retail-chain-mcp
 
 Connect an MCP client to `http://localhost:8000/mcp`. The server code defaults to stdio when run directly; set `MCP_TRANSPORT=http` to use HTTP outside Docker.
 
+## Deploy the MCP Server to AKS
+
+The Kubernetes resources in `k8s/` are managed with Kustomize. Configure the
+container registry and image tag in `k8s/kustomization.yaml`:
+
+```yaml
+images:
+  - name: rayans.azurecr.io/samples/retail-chain-mcp
+    newName: rayans.azurecr.io/samples/retail-chain-mcp
+    newTag: v1
+```
+
+The image must be available in a registry that AKS can access. To build and
+push the image with ACR:
+
+```powershell
+az acr build `
+  --registry <acr-name> `
+  --image samples/retail-chain-mcp:<tag> `
+  --file mcp.Dockerfile `
+  .
+```
+
+Update `newName` and `newTag` in `k8s/kustomization.yaml`, and preview the
+rendered configuration:
+
+```powershell
+kubectl kustomize .\k8s
+```
+
+Connect `kubectl` to the AKS cluster, attach ACR for authenticated image pulls,
+and apply all Kubernetes resources:
+
+```powershell
+az aks get-credentials `
+  --resource-group <aks-resource-group> `
+  --name <aks-cluster-name> `
+  --overwrite-existing
+
+az aks update `
+  --resource-group <aks-resource-group> `
+  --name <aks-cluster-name> `
+  --attach-acr <acr-name>
+
+kubectl apply -k .\k8s
+kubectl rollout status deployment/retail-chain-mcp -n mcp
+```
+
+Deploy with `kubectl apply -k`, rather than applying the Deployment file
+directly, so the image configured in `k8s/kustomization.yaml` is applied.
+
+Verify the Deployment and Service:
+
+```powershell
+kubectl get pods,service -n mcp
+kubectl logs -n mcp -l app=retail-chain-mcp
+```
+
+The Service is configured as a `LoadBalancer`. After Azure assigns an external
+IP, obtain it and connect an MCP Streamable HTTP client to the `/mcp` endpoint:
+
+```powershell
+$externalIp = kubectl get service retail-chain-mcp -n mcp `
+  -o jsonpath="{.status.loadBalancer.ingress[0].ip}"
+
+Write-Output "http://${externalIp}:8000/mcp"
+```
+
+MCP clients must complete the initialization handshake and retain the MCP
+session identifier for subsequent requests. The external endpoint is
+unencrypted and publicly reachable with the current Service configuration. For
+production, use HTTPS through an ingress or API gateway and restrict access with
+authentication and network rules.
+
 ## Input Guardrails
 
 The MCP and Gradio paths validate user-controlled search values before they

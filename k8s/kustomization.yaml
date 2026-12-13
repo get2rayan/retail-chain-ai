@@ -1,0 +1,11 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - mcp-deployment.yaml
+  - mcp-service.yaml
+
+images:
+  - name: rayans.azurecr.io/samples/retail-chain-mcp
+    newName: rayans.azurecr.io/samples/retail-chain-mcp
+    newTag: v1
